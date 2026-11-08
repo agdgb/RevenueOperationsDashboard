@@ -190,6 +190,45 @@ namespace RevenueOperationsDashboard.Models
         public List<TopCardOverrideDto> Overrides { get; set; } = new();
     }
 
+    public class SlideOverrideItemDto
+    {
+        public string ItemKey { get; set; } = string.Empty;
+        public string ItemLabelAmharic { get; set; } = string.Empty;
+        public string ItemLabelEnglish { get; set; } = string.Empty;
+        public int OrderIndex { get; set; }
+        public bool IsEnabled { get; set; } = false;
+        public decimal? Actual { get; set; }
+        public decimal? Target { get; set; }
+        public string? Notes { get; set; }
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+        public string? UpdatedBy { get; set; }
+    }
+
+    public class SlideOverridesPayloadDto
+    {
+        public string FiscalYearId { get; set; } = "2019";
+        public string SlideType { get; set; } = string.Empty; // "tax_types" or "monthly_trend"
+        public List<SlideOverrideItemDto> Items { get; set; } = new();
+    }
+
+    public class ExecutiveAdjustmentsStateDto
+    {
+        public string FiscalYearId { get; set; } = "2019";
+        public string TopCardsMode { get; set; } = "Hybrid";
+        public List<TopCardOverrideDto> TopCards { get; set; } = new();
+        public List<SlideOverrideItemDto> TaxTypes { get; set; } = new();
+        public List<SlideOverrideItemDto> MonthlyTrends { get; set; } = new();
+    }
+
+    public class ExecutiveAdjustmentsSaveRequestDto
+    {
+        public string FiscalYearId { get; set; } = "2019";
+        public string? TopCardsMode { get; set; }
+        public List<TopCardOverrideDto>? TopCards { get; set; }
+        public List<SlideOverrideItemDto>? TaxTypes { get; set; }
+        public List<SlideOverrideItemDto>? MonthlyTrends { get; set; }
+    }
+
     public class SystemSettingUpdateDto
     {
         public string Mode { get; set; } = "Hybrid";

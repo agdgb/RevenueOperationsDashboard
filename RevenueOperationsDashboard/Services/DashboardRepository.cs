@@ -390,16 +390,44 @@ namespace RevenueOperationsDashboard.Services
             var currencyPolicy = isEnglish ? "EnglishCurrencyInt" : "AmharicCurrencyInt";
             var currencyOptions = HumanNumbersConfig.Instance.GetPolicies().TryGetValue(currencyPolicy, out var cp) ? cp : HumanNumbersConfig.Instance.GlobalOptions;
 
+            // Fetch Slide 0 Overrides if viewing national/all branches
+            var isAllBranches = string.IsNullOrEmpty(parentId) || string.Equals(parentId, "ALL", StringComparison.OrdinalIgnoreCase);
+            Dictionary<string, SlideOverrideItemDto>? overridesMap = null;
+            if (isAllBranches)
+            {
+                try
+                {
+                    overridesMap = await _sqliteOverrideService.GetActiveSlideOverridesLookupAsync("tax_types", fy);
+                }
+                catch { }
+            }
+
             var result = new TaxTypePerformanceDto();
             foreach (var r in rows)
             {
-                result.Categories.Add((string)r.PlanItemName);
+                var catName = (string)r.PlanItemName;
                 decimal tb = (decimal)(r.TargetBillions ?? 0m);
                 decimal ab = (decimal)(r.ActualBillions ?? 0m);
                 decimal tgt = (decimal)(r.TargetAmount ?? 0m);
                 decimal act = (decimal)(r.ActualAmount ?? 0m);
+
+                if (overridesMap != null && overridesMap.TryGetValue(catName, out var ov) && ov.IsEnabled)
+                {
+                    if (ov.Actual.HasValue)
+                    {
+                        act = ov.Actual.Value;
+                        ab = Math.Round(act / 1000000000.0m, 2);
+                    }
+                    if (ov.Target.HasValue)
+                    {
+                        tgt = ov.Target.Value;
+                        tb = Math.Round(tgt / 1000000000.0m, 2);
+                    }
+                }
+
                 decimal pct = tgt > 0m ? Math.Round((act / tgt) * 100m, 2) : 0m;
 
+                result.Categories.Add(catName);
                 result.TargetBillions.Add(tb);
                 result.ActualBillions.Add(ab);
                 result.TargetAmounts.Add(tgt);
@@ -506,13 +534,49 @@ namespace RevenueOperationsDashboard.Services
             var currencyPolicy = isEnglish ? "EnglishCurrencyInt" : "AmharicCurrencyInt";
             var currencyOptions = HumanNumbersConfig.Instance.GetPolicies().TryGetValue(currencyPolicy, out var cp) ? cp : HumanNumbersConfig.Instance.GlobalOptions;
 
+            // Fetch Slide 1 Overrides if viewing national/all branches
+            var isAllBranches = string.IsNullOrEmpty(parentId) || string.Equals(parentId, "ALL", StringComparison.OrdinalIgnoreCase);
+            Dictionary<string, SlideOverrideItemDto>? monthlyOverridesMap = null;
+            if (isAllBranches)
+            {
+                try
+                {
+                    monthlyOverridesMap = await _sqliteOverrideService.GetActiveSlideOverridesLookupAsync("monthly_trend", fy);
+                }
+                catch { }
+            }
+
             var resultDto = new MonthlyTrendDto();
             foreach (var r in rows)
             {
-                resultDto.Months.Add((string)r.MonthName);
-                resultDto.Achievements.Add((decimal)(r.AchievementPct ?? 0m));
+                var monthName = (string)r.MonthName;
                 decimal act = (decimal)(r.ActualAmount ?? 0m);
                 decimal tgt = (decimal)(r.TargetAmount ?? 0m);
+                decimal pct = (decimal)(r.AchievementPct ?? 0m);
+                int mOrder = (int)(r.MonthOrder ?? 0);
+
+                if (monthlyOverridesMap != null && monthlyOverridesMap.TryGetValue(monthName, out var ov) && ov.IsEnabled)
+                {
+                    if (ov.Actual.HasValue) act = ov.Actual.Value;
+                    if (ov.Target.HasValue) tgt = ov.Target.Value;
+
+                    if (mOrder < curMonthOrder && tgt > 0)
+                    {
+                        pct = Math.Round((act / tgt) * 100m, 2);
+                    }
+                    else if (mOrder == curMonthOrder && tgt > 0)
+                    {
+                        var elapsedTarget = tgt * ((decimal)curDay / 30.0m);
+                        pct = elapsedTarget > 0 ? Math.Round((act / elapsedTarget) * 100m, 2) : 0m;
+                    }
+                    else
+                    {
+                        pct = 0m;
+                    }
+                }
+
+                resultDto.Months.Add(monthName);
+                resultDto.Achievements.Add(pct);
                 resultDto.ActualAmounts.Add(act);
                 resultDto.TargetAmounts.Add(tgt);
                 resultDto.FormattedActuals.Add(act.ToHumanCurrency(currencyOptions));

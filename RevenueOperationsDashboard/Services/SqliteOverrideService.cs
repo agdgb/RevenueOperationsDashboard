@@ -18,6 +18,32 @@ namespace RevenueOperationsDashboard.Services
 
         public static readonly string[] KnownCards = new[] { "kpi1", "kpi2", "kpi3", "kpi4", "kpi5", "kpi7" };
 
+        public static readonly (string Key, string LabelAm, string LabelEn, int Order)[] DefaultTaxTypes = new[]
+        {
+            ("ምንዳና ደመወዝ(1101)", "ምንዳና ደመወዝ (1101)", "Employment & Wages (1101)", 1),
+            ("ንግድ ትርፍ(1103)", "ንግድ ትርፍ (1103)", "Business Profit (1103)", 2),
+            ("የተጨማሪ እሴት ታክስ ድምር(1120-1199)", "የተጨማሪ እሴት ታክስ - VAT (1120-1199)", "Value Added Tax - VAT (1120-1199)", 3),
+            ("የኪራይ ገቢ(1102)", "የኪራይ ገቢ (1102)", "Rental Income (1102)", 4),
+            ("የማዘጋጃ ቤቶች ገቢ(1700-1799)", "የማዘጋጃ ቤቶች ገቢ (1700-1799)", "Municipal Revenues (1700-1799)", 5),
+            ("ቤት ግብር(1701)", "ቤት ግብር (1701)", "Property Tax (1701)", 6)
+        };
+
+        public static readonly (string Key, string LabelAm, string LabelEn, int Order)[] DefaultMonths = new[]
+        {
+            ("ሃምሌ", "ሃምሌ", "Hamle", 1),
+            ("ነሃሴ", "ነሃሴ", "Nehase", 2),
+            ("መስከረም", "መስከረም", "Meskerem", 3),
+            ("ጥቅምት", "ጥቅምት", "Tikimt", 4),
+            ("ህዳር", "ህዳር", "Hidar", 5),
+            ("ታህሳስ", "ታህሳስ", "Tahsas", 6),
+            ("ጥር", "ጥር", "Tir", 7),
+            ("የካቲት", "የካቲት", "Yekatit", 8),
+            ("መጋቢት", "መጋቢት", "Megabit", 9),
+            ("ሚያዚያ", "ሚያዚያ", "Miyazya", 10),
+            ("ግንቦት", "ግንቦት", "Ginbot", 11),
+            ("ሰኔ", "ሰኔ", "Sene", 12)
+        };
+
         public string DatabasePath => _activeDbPath ?? _candidateDbPaths.FirstOrDefault() ?? "Unknown";
 
         public SqliteOverrideService(IWebHostEnvironment env, ILogger<SqliteOverrideService> logger)
@@ -109,6 +135,22 @@ namespace RevenueOperationsDashboard.Services
                                     UpdatedAt TEXT NOT NULL,
                                     UpdatedBy TEXT NULL,
                                     PRIMARY KEY (CardId, FiscalYearId)
+                                );
+
+                                CREATE TABLE IF NOT EXISTS SlideDataOverrides (
+                                    SlideType TEXT NOT NULL,
+                                    ItemKey TEXT NOT NULL,
+                                    FiscalYearId TEXT NOT NULL,
+                                    IsEnabled INTEGER NOT NULL DEFAULT 0,
+                                    Actual REAL NULL,
+                                    Target REAL NULL,
+                                    OrderIndex INTEGER NOT NULL DEFAULT 0,
+                                    ItemLabelAmharic TEXT NULL,
+                                    ItemLabelEnglish TEXT NULL,
+                                    Notes TEXT NULL,
+                                    UpdatedAt TEXT NOT NULL,
+                                    UpdatedBy TEXT NULL,
+                                    PRIMARY KEY (SlideType, ItemKey, FiscalYearId)
                                 );
 
                                 INSERT OR IGNORE INTO SystemSettings (SettingKey, SettingValue, UpdatedAt, UpdatedBy)
@@ -395,6 +437,217 @@ namespace RevenueOperationsDashboard.Services
                 FiscalYearId = fiscalYearId,
                 Overrides = overrides
             };
+        }
+
+        public async Task<List<SlideOverrideItemDto>> GetSlideOverridesAsync(string slideType, string fiscalYearId)
+        {
+            var isTaxType = string.Equals(slideType, "tax_types", StringComparison.OrdinalIgnoreCase);
+            var defaults = isTaxType ? DefaultTaxTypes : DefaultMonths;
+
+            try
+            {
+                using var conn = await GetConnectionAsync();
+                if (conn == null)
+                {
+                    return GetDefaultSlideOverrides(slideType, fiscalYearId);
+                }
+
+                const string sql = @"
+                    SELECT 
+                        ItemKey,
+                        FiscalYearId,
+                        IsEnabled,
+                        CAST(Actual AS TEXT) AS ActualRaw,
+                        CAST(Target AS TEXT) AS TargetRaw,
+                        OrderIndex,
+                        ItemLabelAmharic,
+                        ItemLabelEnglish,
+                        Notes,
+                        UpdatedAt,
+                        UpdatedBy
+                    FROM SlideDataOverrides
+                    WHERE SlideType = @SlideType AND (FiscalYearId = @FiscalYearId OR FiscalYearId = 'ALL')
+                    ORDER BY OrderIndex ASC;";
+
+                var dbRows = (await conn.QueryAsync<SqliteSlideOverrideRow>(sql, new { SlideType = slideType, FiscalYearId = fiscalYearId })).ToList();
+                var dbDict = dbRows.ToDictionary(k => k.ItemKey, v => v, StringComparer.OrdinalIgnoreCase);
+
+                var list = new List<SlideOverrideItemDto>();
+                foreach (var def in defaults)
+                {
+                    if (dbDict.TryGetValue(def.Key, out var row))
+                    {
+                        decimal? act = null;
+                        if (!string.IsNullOrWhiteSpace(row.ActualRaw) && decimal.TryParse(row.ActualRaw, out var a))
+                        {
+                            act = a;
+                        }
+                        decimal? tgt = null;
+                        if (!string.IsNullOrWhiteSpace(row.TargetRaw) && decimal.TryParse(row.TargetRaw, out var t))
+                        {
+                            tgt = t;
+                        }
+
+                        DateTime parsedUpdated = DateTime.UtcNow;
+                        if (!string.IsNullOrWhiteSpace(row.UpdatedAt) && DateTime.TryParse(row.UpdatedAt, out var dt))
+                        {
+                            parsedUpdated = dt;
+                        }
+
+                        list.Add(new SlideOverrideItemDto
+                        {
+                            ItemKey = def.Key,
+                            ItemLabelAmharic = string.IsNullOrWhiteSpace(row.ItemLabelAmharic) ? def.LabelAm : row.ItemLabelAmharic,
+                            ItemLabelEnglish = string.IsNullOrWhiteSpace(row.ItemLabelEnglish) ? def.LabelEn : row.ItemLabelEnglish,
+                            OrderIndex = row.OrderIndex > 0 ? (int)row.OrderIndex : def.Order,
+                            IsEnabled = row.IsEnabled == 1,
+                            Actual = act,
+                            Target = tgt,
+                            Notes = row.Notes,
+                            UpdatedAt = parsedUpdated,
+                            UpdatedBy = row.UpdatedBy
+                        });
+                    }
+                    else
+                    {
+                        list.Add(new SlideOverrideItemDto
+                        {
+                            ItemKey = def.Key,
+                            ItemLabelAmharic = def.LabelAm,
+                            ItemLabelEnglish = def.LabelEn,
+                            OrderIndex = def.Order,
+                            IsEnabled = false,
+                            Actual = null,
+                            Target = null,
+                            UpdatedAt = DateTime.UtcNow,
+                            UpdatedBy = "SystemDefault"
+                        });
+                    }
+                }
+
+                return list;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching slide overrides for {SlideType} / {FiscalYearId}. Returning defaults.", slideType, fiscalYearId);
+                return GetDefaultSlideOverrides(slideType, fiscalYearId);
+            }
+        }
+
+        private List<SlideOverrideItemDto> GetDefaultSlideOverrides(string slideType, string fiscalYearId)
+        {
+            var isTaxType = string.Equals(slideType, "tax_types", StringComparison.OrdinalIgnoreCase);
+            var defaults = isTaxType ? DefaultTaxTypes : DefaultMonths;
+
+            return defaults.Select(d => new SlideOverrideItemDto
+            {
+                ItemKey = d.Key,
+                ItemLabelAmharic = d.LabelAm,
+                ItemLabelEnglish = d.LabelEn,
+                OrderIndex = d.Order,
+                IsEnabled = false,
+                Actual = null,
+                Target = null,
+                UpdatedAt = DateTime.UtcNow,
+                UpdatedBy = "SystemDefault"
+            }).ToList();
+        }
+
+        public async Task<Dictionary<string, SlideOverrideItemDto>> GetActiveSlideOverridesLookupAsync(string slideType, string fiscalYearId)
+        {
+            var list = await GetSlideOverridesAsync(slideType, fiscalYearId);
+            return list.ToDictionary(k => k.ItemKey, v => v, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public async Task SaveSlideOverridesAsync(string slideType, string fiscalYearId, List<SlideOverrideItemDto> items, string? updatedBy = "User")
+        {
+            using var conn = await GetConnectionAsync();
+            if (conn == null)
+            {
+                throw new InvalidOperationException($"SQLite storage is not writable at '{DatabasePath}'. Reason: {_lastInitError ?? "Could not establish database connection."}");
+            }
+
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                const string upsertSql = @"
+                    INSERT INTO SlideDataOverrides (
+                        SlideType, ItemKey, FiscalYearId, IsEnabled, Actual, Target, OrderIndex, ItemLabelAmharic, ItemLabelEnglish, Notes, UpdatedAt, UpdatedBy
+                    ) VALUES (
+                        @SlideType, @ItemKey, @FiscalYearId, @IsEnabled, @Actual, @Target, @OrderIndex, @ItemLabelAmharic, @ItemLabelEnglish, @Notes, datetime('now'), @UpdatedBy
+                    )
+                    ON CONFLICT(SlideType, ItemKey, FiscalYearId) DO UPDATE SET
+                        IsEnabled = excluded.IsEnabled,
+                        Actual = excluded.Actual,
+                        Target = excluded.Target,
+                        OrderIndex = excluded.OrderIndex,
+                        ItemLabelAmharic = excluded.ItemLabelAmharic,
+                        ItemLabelEnglish = excluded.ItemLabelEnglish,
+                        Notes = excluded.Notes,
+                        UpdatedAt = excluded.UpdatedAt,
+                        UpdatedBy = excluded.UpdatedBy;
+                ";
+
+                foreach (var item in items)
+                {
+                    await conn.ExecuteAsync(upsertSql, new
+                    {
+                        SlideType = slideType,
+                        ItemKey = item.ItemKey,
+                        FiscalYearId = fiscalYearId,
+                        IsEnabled = item.IsEnabled ? 1 : 0,
+                        Actual = item.Actual.HasValue ? (double?)item.Actual.Value : null,
+                        Target = item.Target.HasValue ? (double?)item.Target.Value : null,
+                        OrderIndex = item.OrderIndex,
+                        ItemLabelAmharic = item.ItemLabelAmharic,
+                        ItemLabelEnglish = item.ItemLabelEnglish,
+                        Notes = item.Notes,
+                        UpdatedBy = updatedBy
+                    }, transaction: tx);
+                }
+
+                tx.Commit();
+            }
+            catch (Exception ex)
+            {
+                try { tx.Rollback(); } catch { }
+                _logger.LogError(ex, "Failed to save slide overrides in SQLite at {Path} for {SlideType} / {FiscalYearId}", DatabasePath, slideType, fiscalYearId);
+                throw new InvalidOperationException($"Failed to write slide overrides to SQLite at '{DatabasePath}': {ex.Message}", ex);
+            }
+        }
+
+        public async Task<ExecutiveAdjustmentsStateDto> GetExecutiveAdjustmentsStateAsync(string fiscalYearId)
+        {
+            var mode = await GetTopCardsModeAsync();
+            var topCardsTask = GetOverridesAsync(fiscalYearId);
+            var taxTypesTask = GetSlideOverridesAsync("tax_types", fiscalYearId);
+            var monthlyTask = GetSlideOverridesAsync("monthly_trend", fiscalYearId);
+
+            await Task.WhenAll(topCardsTask, taxTypesTask, monthlyTask);
+
+            return new ExecutiveAdjustmentsStateDto
+            {
+                FiscalYearId = fiscalYearId,
+                TopCardsMode = mode,
+                TopCards = await topCardsTask,
+                TaxTypes = await taxTypesTask,
+                MonthlyTrends = await monthlyTask
+            };
+        }
+
+        private class SqliteSlideOverrideRow
+        {
+            public string ItemKey { get; set; } = string.Empty;
+            public string FiscalYearId { get; set; } = string.Empty;
+            public long IsEnabled { get; set; }
+            public string? ActualRaw { get; set; }
+            public string? TargetRaw { get; set; }
+            public long OrderIndex { get; set; }
+            public string? ItemLabelAmharic { get; set; }
+            public string? ItemLabelEnglish { get; set; }
+            public string? Notes { get; set; }
+            public string? UpdatedAt { get; set; }
+            public string? UpdatedBy { get; set; }
         }
 
         private class SqliteTopCardRow

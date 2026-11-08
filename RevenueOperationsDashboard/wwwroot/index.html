@@ -568,13 +568,13 @@
             </div>
             <div>
               <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span id="txtOverridesModalTitle">የዋና ዋና ካርዶች እሴቶች ማስተካከያ</span>
+                <span id="txtOverridesModalTitle">የአመራር እሴቶች ማስተካከያ ማዕከል</span>
                 <span
                   class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 border border-amber-500/30 font-mono">SQLite
                   Powered</span>
               </h3>
               <p class="text-xs text-slate-400" id="txtOverridesModalSubtitle">
-                በቀጥታ ከዳታቤዝ ወይም Manual እሴቶችን እንዲሁም የቁጥሮች አቀራረብ (Human vs Exact) ይቆጣጠሩ
+                ዋና ዋና ካርዶች፣ የታክስ አይነቶች (Slide 0) እና ወርሃዊ አዝማሚያ (Slide 1) በቀጥታ SQL ወይም Manual እሴቶች ይቆጣጠሩ
               </p>
             </div>
           </div>
@@ -585,8 +585,27 @@
         </button>
       </div>
 
-      <!-- Master Mode Segmented Control -->
-      <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 space-y-3">
+      <!-- Navigation Tabs for the 3 Overrides Modules -->
+      <div class="flex items-center gap-2 border-b border-slate-800 pb-2">
+        <button type="button" onclick="switchAdjustmentTab('topCards')" id="tabBtn_topCards"
+          class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-amber-500 text-slate-950 shadow-md">
+          <i class="fa-solid fa-table-cells-large text-xs"></i>
+          <span id="lblTabTopCards">ዋና ዋና ካርዶች (KPI Cards)</span>
+        </button>
+        <button type="button" onclick="switchAdjustmentTab('taxTypes')" id="tabBtn_taxTypes"
+          class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-800">
+          <i class="fa-solid fa-chart-column text-xs"></i>
+          <span id="lblTabTaxTypes">የታክስ አይነቶች (Slide 0)</span>
+        </button>
+        <button type="button" onclick="switchAdjustmentTab('monthlyTrends')" id="tabBtn_monthlyTrends"
+          class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-800">
+          <i class="fa-solid fa-chart-line text-xs"></i>
+          <span id="lblTabMonthlyTrends">ወርሃዊ አዝማሚያ (Slide 1)</span>
+        </button>
+      </div>
+
+      <!-- Master Mode Segmented Control (Active for Top Cards) -->
+      <div id="masterModeContainer" class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <label class="text-xs font-bold text-slate-200 tracking-wide block uppercase" id="lblMasterModeTitle">
@@ -614,7 +633,7 @@
         </div>
       </div>
 
-      <!-- Cards Configuration Table / List -->
+      <!-- Overrides Tab Content Panels -->
       <div class="space-y-3">
         <div class="flex items-center justify-between px-1">
           <span class="text-xs font-bold text-slate-300 uppercase tracking-wider" id="lblCardListTitle">የካርዶች ዝርዝር እና
@@ -623,8 +642,27 @@
               class="text-amber-400">2019</strong></span>
         </div>
 
-        <div id="overridesCardsContainer" class="space-y-3 max-h-[46vh] overflow-y-auto pr-1">
-          <!-- Dynamically populated via JS -->
+        <!-- Panel 1: Top KPI Cards Container -->
+        <div id="panel_topCards" class="space-y-3 max-h-[46vh] overflow-y-auto pr-1">
+          <div id="overridesCardsContainer" class="space-y-3"></div>
+        </div>
+
+        <!-- Panel 2: Tax Types (Slide 0) Container -->
+        <div id="panel_taxTypes" class="space-y-3 max-h-[46vh] overflow-y-auto pr-1 hidden">
+          <div class="p-3 bg-indigo-950/20 border border-indigo-500/30 rounded-xl text-[11px] text-indigo-300 flex items-center gap-2 mb-2">
+            <i class="fa-solid fa-circle-info text-indigo-400 text-sm"></i>
+            <span>እሴቶቹ የሚተገበሩት በሀገር አቀፍ ድምር (All Branches) እይታ ላይ ሲሆን፣ የተወሰነ ቅርንጫፍ ሲመረጥ ቀጥታ ከ SQL ይሰላል።</span>
+          </div>
+          <div id="overridesTaxTypesContainer" class="space-y-3"></div>
+        </div>
+
+        <!-- Panel 3: Monthly Trend (Slide 1) Container -->
+        <div id="panel_monthlyTrends" class="space-y-3 max-h-[46vh] overflow-y-auto pr-1 hidden">
+          <div class="p-3 bg-emerald-950/20 border border-emerald-500/30 rounded-xl text-[11px] text-emerald-300 flex items-center gap-2 mb-2">
+            <i class="fa-solid fa-calculator text-emerald-400 text-sm"></i>
+            <span>ወርሃዊ እቅድ እና ክንውን ብቻ ያስገቡ፤ ድምር (Cumulative) እና የአፈፃፀም በመቶኛ ኩርባዎች በስርዓቱ በቀጥታ ይሰላሉ።</span>
+          </div>
+          <div id="overridesMonthlyContainer" class="space-y-3"></div>
         </div>
       </div>
 
@@ -1632,12 +1670,12 @@
           <span id="quickCalcModeText">የዕስከ ዛሬ ዕቅድ</span>
         </button>
 
-        <!-- Top Cards Overrides Button (SQLite Powered) -->
+        <!-- Executive Overrides & Adjustments Button (SQLite Powered) -->
         <button onclick="openCardOverridesModal()" id="btnCardOverrides"
           class="flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-2 rounded-lg border border-slate-700/50 transition cursor-pointer"
-          title="የዋና ዋና ካርዶች እሴቶች እና የቅርጸት መቆጣጠሪያ (SQLite Overrides)">
+          title="የአመራር እሴቶች ማስተካከያ (ካርዶች፣ የታክስ አይነቶች እና ወርሃዊ አዝማሚያ) - SQLite Powered">
           <i class="fa-solid fa-pen-to-square text-amber-400"></i>
-          <span id="lblCardOverridesBtn">የካርድ እሴቶች</span>
+          <span id="lblCardOverridesBtn">የእሴቶች ማስተካከያ</span>
         </button>
 
         <!-- Action Buttons -->
@@ -4268,10 +4306,15 @@
     }
 
     // --- TOP CARDS OVERRIDES & SQLITE SETTINGS ---
+    // Executive Adjustments & Overrides State (SQLite Powered)
+    let activeAdjustmentTab = 'topCards'; // 'topCards' | 'taxTypes' | 'monthlyTrends'
     let currentOverridesState = {
       topCardsMode: 'Hybrid',
       fiscalYearId: '2019',
-      overrides: []
+      topCards: [],
+      taxTypes: [],
+      monthlyTrends: [],
+      overrides: [] // backward compatibility alias
     };
 
     const CARD_METADATA_MAP = {
@@ -4283,6 +4326,43 @@
       kpi7: { nameAm: "ታክስ ኦዲት ያሳወቁ", nameEn: "Tax Audit Performance", icon: "fa-magnifying-glass-chart", isCurrency: false }
     };
 
+    function switchAdjustmentTab(tabKey) {
+      activeAdjustmentTab = tabKey;
+      const tabs = ['topCards', 'taxTypes', 'monthlyTrends'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tabBtn_${t}`);
+        const pnl = document.getElementById(`panel_${t}`);
+        if (btn) {
+          if (t === tabKey) {
+            btn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-amber-500 text-slate-950 shadow-md';
+          } else {
+            btn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-800';
+          }
+        }
+        if (pnl) {
+          if (t === tabKey) pnl.classList.remove('hidden');
+          else pnl.classList.add('hidden');
+        }
+      });
+
+      const masterMode = document.getElementById('masterModeContainer');
+      if (masterMode) {
+        if (tabKey === 'topCards') masterMode.classList.remove('hidden');
+        else masterMode.classList.add('hidden');
+      }
+
+      const listTitle = document.getElementById('lblCardListTitle');
+      if (listTitle) {
+        if (tabKey === 'topCards') {
+          listTitle.innerText = state.currentLang === 'am' ? 'የካርዶች ዝርዝር እና እሴቶች' : 'Summary Cards Overrides';
+        } else if (tabKey === 'taxTypes') {
+          listTitle.innerText = state.currentLang === 'am' ? 'የታክስ አይነቶች ዝርዝር እና እሴቶች (Slide 0)' : 'Tax Types Target & Actual (Slide 0)';
+        } else {
+          listTitle.innerText = state.currentLang === 'am' ? 'ወርሃዊ እቅድ እና ክንውን ዝርዝር (Slide 1)' : 'Monthly Trend Target & Actual (Slide 1)';
+        }
+      }
+    }
+
     async function openCardOverridesModal() {
       const modal = document.getElementById('cardOverridesModal');
       if (!modal) return;
@@ -4292,26 +4372,31 @@
       const fyTag = document.getElementById('lblActiveFyModal');
       if (fyTag) fyTag.innerText = fy;
 
-      const container = document.getElementById('overridesCardsContainer');
-      if (container) {
-        container.innerHTML = `
-          <div class="p-8 text-center text-slate-400 flex flex-col items-center justify-center space-y-3">
-            <div class="w-8 h-8 rounded-full border-2 border-amber-500/20 border-t-amber-500 animate-spin"></div>
-            <span class="text-xs font-medium">${state.currentLang === 'am' ? 'እሴቶች ከ SQLite በመጫን ላይ...' : 'Loading overrides from SQLite...'}</span>
-          </div>
-        `;
-      }
+      const containerCards = document.getElementById('overridesCardsContainer');
+      const containerTax = document.getElementById('overridesTaxTypesContainer');
+      const containerMonthly = document.getElementById('overridesMonthlyContainer');
+
+      const loadingHtml = `
+        <div class="p-8 text-center text-slate-400 flex flex-col items-center justify-center space-y-3">
+          <div class="w-8 h-8 rounded-full border-2 border-amber-500/20 border-t-amber-500 animate-spin"></div>
+          <span class="text-xs font-medium">${state.currentLang === 'am' ? 'እሴቶች ከ SQLite በመጫን ላይ...' : 'Loading adjustments from SQLite...'}</span>
+        </div>
+      `;
+      if (containerCards) containerCards.innerHTML = loadingHtml;
+      if (containerTax) containerTax.innerHTML = loadingHtml;
+      if (containerMonthly) containerMonthly.innerHTML = loadingHtml;
 
       try {
-        const res = await fetch(`/api/dashboard/top-cards/settings?fiscalYearId=${fy}`);
-        if (!res.ok) throw new Error("Failed to fetch overrides");
+        const res = await fetch(`/api/dashboard/executive-adjustments?fiscalYearId=${fy}`);
+        if (!res.ok) throw new Error("Failed to fetch executive adjustments");
         const data = await res.json();
         currentOverridesState = data;
+        currentOverridesState.overrides = data.topCards || [];
         renderOverridesModalContent();
       } catch (err) {
         console.error("Error loading overrides:", err);
-        if (container) {
-          container.innerHTML = `<div class="p-4 text-center text-rose-400 text-xs">Error loading settings from SQLite.</div>`;
+        if (containerCards) {
+          containerCards.innerHTML = `<div class="p-4 text-center text-rose-400 text-xs">Error loading settings from SQLite.</div>`;
         }
       }
     }
@@ -4350,10 +4435,24 @@
 
     function renderOverridesModalContent() {
       updateMasterModePillsUI(currentOverridesState.topCardsMode || 'Hybrid');
+      const isAm = state.currentLang === 'am';
+
+      // 1. Render Top KPI Cards Panel
+      renderTopCardsContent(isAm);
+
+      // 2. Render Slide 0 (Tax Types) Panel
+      renderTaxTypesContent(isAm);
+
+      // 3. Render Slide 1 (Monthly Trends) Panel
+      renderMonthlyTrendsContent(isAm);
+
+      switchAdjustmentTab(activeAdjustmentTab);
+    }
+
+    function renderTopCardsContent(isAm) {
       const container = document.getElementById('overridesCardsContainer');
       if (!container) return;
 
-      const isAm = state.currentLang === 'am';
       const liveCards = state.cachedCards || [];
       const liveMap = {};
       liveCards.forEach(c => { liveMap[c.id] = c; });
@@ -4365,7 +4464,7 @@
         const cardTitle = isAm ? meta.nameAm : meta.nameEn;
         const live = liveMap[cardId];
 
-        let existingOverride = (currentOverridesState.overrides || []).find(o => o.cardId === cardId);
+        let existingOverride = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(o => o.cardId === cardId);
         if (!existingOverride) {
           existingOverride = {
             cardId: cardId,
@@ -4376,8 +4475,8 @@
             useHumanFormat: cardId !== 'kpi7',
             applyOnlyAllBranches: true
           };
-          if (!currentOverridesState.overrides) currentOverridesState.overrides = [];
-          currentOverridesState.overrides.push(existingOverride);
+          if (!currentOverridesState.topCards) currentOverridesState.topCards = [];
+          currentOverridesState.topCards.push(existingOverride);
         }
 
         const isEnabled = existingOverride.isEnabled;
@@ -4391,7 +4490,6 @@
         return `
           <div class="bg-slate-950/70 border ${isEnabled ? 'border-amber-500/50 bg-amber-950/10' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all space-y-3" id="override_row_${cardId}">
             <div class="flex items-center justify-between gap-3 flex-wrap">
-              <!-- Card identity & Live SQL baseline -->
               <div class="flex items-center gap-2.5 min-w-[200px]">
                 <div class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700/60 flex items-center justify-center text-slate-300">
                   <i class="fa-solid ${meta.icon} text-xs"></i>
@@ -4407,9 +4505,7 @@
                 </div>
               </div>
 
-              <!-- Toggles: Override Enabled + Human Number Format -->
               <div class="flex items-center gap-3 ml-auto">
-                <!-- Human Format Opt-in Toggle -->
                 <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-xl p-1 text-[11px]" title="${isAm ? 'የቁጥሮች አቀራረብ ቅርጸት (Humanized vs Exact)' : 'Number formatting style'}">
                   <button type="button" onclick="setCardFormatToggle('${cardId}', true)" id="fmt_human_${cardId}"
                     class="px-2 py-1 rounded-lg font-medium transition cursor-pointer ${useHuman ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'}">
@@ -4421,7 +4517,6 @@
                   </button>
                 </div>
 
-                <!-- Card Override Master Toggle -->
                 <button type="button" onclick="toggleCardOverrideRow('${cardId}')" id="btnToggleOverride_${cardId}"
                   class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${isEnabled ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}">
                   <i class="fa-solid ${isEnabled ? 'fa-toggle-on text-amber-400 text-sm' : 'fa-toggle-off text-slate-500 text-sm'}"></i>
@@ -4430,7 +4525,6 @@
               </div>
             </div>
 
-            <!-- Custom Actual & Target Inputs (Active when override enabled) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 ${isEnabled ? '' : 'opacity-40 pointer-events-none'}" id="override_inputs_${cardId}">
               <div>
                 <label class="block text-[11px] font-medium text-slate-300 mb-1">
@@ -4454,11 +4548,137 @@
       }).join('');
     }
 
+    function renderTaxTypesContent(isAm) {
+      const container = document.getElementById('overridesTaxTypesContainer');
+      if (!container) return;
+
+      const items = currentOverridesState.taxTypes || [];
+      if (items.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">No tax types available.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((item, idx) => {
+        const title = isAm ? (item.itemLabelAmharic || item.itemKey) : (item.itemLabelEnglish || item.itemKey);
+        const isEnabled = item.isEnabled;
+        const actualVal = item.actual !== null && item.actual !== undefined ? item.actual : '';
+        const targetVal = item.target !== null && item.target !== undefined ? item.target : '';
+
+        return `
+          <div class="bg-slate-950/70 border ${isEnabled ? 'border-amber-500/50 bg-amber-950/10' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all space-y-3" id="override_tax_${idx}">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5 min-w-[200px]">
+                <div class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700/60 flex items-center justify-center text-amber-400 font-bold text-xs">
+                  ${idx + 1}
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>${title}</span>
+                  </h4>
+                  <div class="text-[10px] text-slate-400 font-mono">${item.itemKey}</div>
+                </div>
+              </div>
+
+              <button type="button" onclick="toggleSlideOverrideItem('taxTypes', ${idx})"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${isEnabled ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}">
+                <i class="fa-solid ${isEnabled ? 'fa-toggle-on text-amber-400 text-sm' : 'fa-toggle-off text-slate-500 text-sm'}"></i>
+                <span>${isEnabled ? 'Manual (On)' : (isAm ? 'ቀጥታ SQL (Auto)' : 'Live SQL')}</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 ${isEnabled ? '' : 'opacity-40 pointer-events-none'}">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-300 mb-1">
+                  ${isAm ? 'ክንውን (Actual)' : 'Actual Amount'} <span class="text-slate-500 font-normal">(ETB)</span>
+                </label>
+                <input type="number" step="any" id="inp_tax_actual_${idx}" value="${actualVal}" placeholder="0"
+                  class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-300 mb-1">
+                  ${isAm ? 'ዕቅድ (Target)' : 'Target Amount'} <span class="text-slate-500 font-normal">(ETB)</span>
+                </label>
+                <input type="number" step="any" id="inp_tax_target_${idx}" value="${targetVal}" placeholder="0"
+                  class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonthlyTrendsContent(isAm) {
+      const container = document.getElementById('overridesMonthlyContainer');
+      if (!container) return;
+
+      const items = currentOverridesState.monthlyTrends || [];
+      if (items.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">No monthly trend items available.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((item, idx) => {
+        const title = isAm ? (item.itemLabelAmharic || item.itemKey) : (item.itemLabelEnglish || item.itemKey);
+        const isEnabled = item.isEnabled;
+        const actualVal = item.actual !== null && item.actual !== undefined ? item.actual : '';
+        const targetVal = item.target !== null && item.target !== undefined ? item.target : '';
+
+        return `
+          <div class="bg-slate-950/70 border ${isEnabled ? 'border-amber-500/50 bg-amber-950/10' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all space-y-3" id="override_month_${idx}">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5 min-w-[200px]">
+                <div class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700/60 flex items-center justify-center text-cyan-400 font-bold text-xs">
+                  ${idx + 1}
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>${title}</span>
+                  </h4>
+                  <div class="text-[10px] text-slate-400">${isAm ? `ወር ${idx + 1}` : `Month ${idx + 1}`}</div>
+                </div>
+              </div>
+
+              <button type="button" onclick="toggleSlideOverrideItem('monthlyTrends', ${idx})"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${isEnabled ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm' : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'}">
+                <i class="fa-solid ${isEnabled ? 'fa-toggle-on text-amber-400 text-sm' : 'fa-toggle-off text-slate-500 text-sm'}"></i>
+                <span>${isEnabled ? 'Manual (On)' : (isAm ? 'ቀጥታ SQL (Auto)' : 'Live SQL')}</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 ${isEnabled ? '' : 'opacity-40 pointer-events-none'}">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-300 mb-1">
+                  ${isAm ? 'ወርሃዊ ክንውን (Monthly Actual)' : 'Monthly Actual'} <span class="text-slate-500 font-normal">(ETB)</span>
+                </label>
+                <input type="number" step="any" id="inp_month_actual_${idx}" value="${actualVal}" placeholder="0"
+                  class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-300 mb-1">
+                  ${isAm ? 'ወርሃዊ ዕቅድ (Monthly Target)' : 'Monthly Target'} <span class="text-slate-500 font-normal">(ETB)</span>
+                </label>
+                <input type="number" step="any" id="inp_month_target_${idx}" value="${targetVal}" placeholder="0"
+                  class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSlideOverrideItem(groupKey, idx) {
+      const items = currentOverridesState[groupKey];
+      if (!items || !items[idx]) return;
+      items[idx].isEnabled = !items[idx].isEnabled;
+      renderOverridesModalContent();
+    }
+
     function toggleCardOverrideRow(cardId) {
-      let o = currentOverridesState.overrides.find(x => x.cardId === cardId);
+      let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
       if (!o) {
         o = { cardId: cardId, fiscalYearId: currentOverridesState.fiscalYearId, isEnabled: true, useHumanFormat: cardId !== 'kpi7' };
-        currentOverridesState.overrides.push(o);
+        if (!currentOverridesState.topCards) currentOverridesState.topCards = [];
+        currentOverridesState.topCards.push(o);
       } else {
         o.isEnabled = !o.isEnabled;
       }
@@ -4466,10 +4686,11 @@
     }
 
     function setCardFormatToggle(cardId, useHuman) {
-      let o = currentOverridesState.overrides.find(x => x.cardId === cardId);
+      let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
       if (!o) {
         o = { cardId: cardId, fiscalYearId: currentOverridesState.fiscalYearId, isEnabled: false, useHumanFormat: useHuman };
-        currentOverridesState.overrides.push(o);
+        if (!currentOverridesState.topCards) currentOverridesState.topCards = [];
+        currentOverridesState.topCards.push(o);
       } else {
         o.useHumanFormat = useHuman;
       }
@@ -4479,20 +4700,34 @@
     function onOverrideValueChange(cardId) {
       const actInp = document.getElementById(`inp_actual_${cardId}`);
       const tgtInp = document.getElementById(`inp_target_${cardId}`);
-      let o = currentOverridesState.overrides.find(x => x.cardId === cardId);
+      let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
       if (!o) return;
       o.actual = actInp && actInp.value.trim() !== '' ? parseFloat(actInp.value) : null;
       o.target = tgtInp && tgtInp.value.trim() !== '' ? parseFloat(tgtInp.value) : null;
     }
 
     function resetAllOverridesToSql() {
-      if (!currentOverridesState.overrides) return;
-      currentOverridesState.overrides.forEach(o => {
-        o.isEnabled = false;
-        o.actual = null;
-        o.target = null;
-      });
-      currentOverridesState.topCardsMode = 'Hybrid';
+      if (activeAdjustmentTab === 'topCards') {
+        const cards = currentOverridesState.topCards || currentOverridesState.overrides || [];
+        cards.forEach(o => {
+          o.isEnabled = false;
+          o.actual = null;
+          o.target = null;
+        });
+        currentOverridesState.topCardsMode = 'Hybrid';
+      } else if (activeAdjustmentTab === 'taxTypes') {
+        (currentOverridesState.taxTypes || []).forEach(o => {
+          o.isEnabled = false;
+          o.actual = null;
+          o.target = null;
+        });
+      } else if (activeAdjustmentTab === 'monthlyTrends') {
+        (currentOverridesState.monthlyTrends || []).forEach(o => {
+          o.isEnabled = false;
+          o.actual = null;
+          o.target = null;
+        });
+      }
       renderOverridesModalContent();
     }
 
@@ -4502,11 +4737,11 @@
       if (btn) btn.disabled = true;
       if (saveText) saveText.innerText = state.currentLang === 'am' ? 'በመመዝገብ ላይ...' : 'Saving to SQLite...';
 
-      // Read all inputs into currentOverridesState
+      // 1. Read Top Cards inputs
       ['kpi1', 'kpi2', 'kpi3', 'kpi4', 'kpi5', 'kpi7'].forEach(cardId => {
         const actInp = document.getElementById(`inp_actual_${cardId}`);
         const tgtInp = document.getElementById(`inp_target_${cardId}`);
-        let o = currentOverridesState.overrides.find(x => x.cardId === cardId);
+        let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
         if (o) {
           if (actInp && actInp.value.trim() !== '') o.actual = parseFloat(actInp.value);
           else if (actInp && actInp.value.trim() === '') o.actual = null;
@@ -4516,21 +4751,45 @@
         }
       });
 
+      // 2. Read Tax Types inputs
+      (currentOverridesState.taxTypes || []).forEach((item, idx) => {
+        const actInp = document.getElementById(`inp_tax_actual_${idx}`);
+        const tgtInp = document.getElementById(`inp_tax_target_${idx}`);
+        if (actInp && actInp.value.trim() !== '') item.actual = parseFloat(actInp.value);
+        else if (actInp && actInp.value.trim() === '') item.actual = null;
+
+        if (tgtInp && tgtInp.value.trim() !== '') item.target = parseFloat(tgtInp.value);
+        else if (tgtInp && tgtInp.value.trim() === '') item.target = null;
+      });
+
+      // 3. Read Monthly Trends inputs
+      (currentOverridesState.monthlyTrends || []).forEach((item, idx) => {
+        const actInp = document.getElementById(`inp_month_actual_${idx}`);
+        const tgtInp = document.getElementById(`inp_month_target_${idx}`);
+        if (actInp && actInp.value.trim() !== '') item.actual = parseFloat(actInp.value);
+        else if (actInp && actInp.value.trim() === '') item.actual = null;
+
+        if (tgtInp && tgtInp.value.trim() !== '') item.target = parseFloat(tgtInp.value);
+        else if (tgtInp && tgtInp.value.trim() === '') item.target = null;
+      });
+
       try {
         const payload = {
           fiscalYearId: currentOverridesState.fiscalYearId || (state.filters.fiscalYear && state.filters.fiscalYear !== 'ALL' ? state.filters.fiscalYear : '2019'),
           topCardsMode: currentOverridesState.topCardsMode || 'Hybrid',
-          overrides: currentOverridesState.overrides
+          topCards: currentOverridesState.topCards || currentOverridesState.overrides || [],
+          taxTypes: currentOverridesState.taxTypes || [],
+          monthlyTrends: currentOverridesState.monthlyTrends || []
         };
 
-        const res = await fetch('/api/dashboard/top-cards/overrides', {
+        const res = await fetch('/api/dashboard/executive-adjustments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
 
         if (!res.ok) {
-          let errMsg = "Failed to save overrides.";
+          let errMsg = "Failed to save adjustments.";
           try {
             const errData = await res.json();
             errMsg = errData.error || errData.message || JSON.stringify(errData);
@@ -4543,9 +4802,15 @@
 
         closeCardOverridesModal();
         await loadTopCards(true);
+        if (typeof preloadAllSlides === 'function') {
+          preloadAllSlides();
+        }
+        if (typeof fetchCurrentSlideData === 'function') {
+          fetchCurrentSlideData();
+        }
       } catch (err) {
-        console.error("Save overrides failed:", err);
-        alert((state.currentLang === 'am' ? 'እሴቶችን ማስቀመጥ አልተቻለም: ' : 'Failed to save card overrides: ') + (err.message || ''));
+        console.error("Save adjustments failed:", err);
+        alert((state.currentLang === 'am' ? 'እሴቶችን ማስቀመጥ አልተቻለም: ' : 'Failed to save executive adjustments: ') + (err.message || ''));
       } finally {
         if (btn) btn.disabled = false;
         if (saveText) saveText.innerText = state.currentLang === 'am' ? 'እሴቶችን መዝግብና ተግብር' : 'Save & Apply';
