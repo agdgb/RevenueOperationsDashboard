@@ -136,6 +136,18 @@ namespace RevenueOperationsDashboard.Models
         public string? DefaultMetricMode { get; set; }
     }
 
+    public class KpiCategoryBreakdownDto
+    {
+        public string Key { get; set; } = string.Empty;
+        public string LabelAmharic { get; set; } = string.Empty;
+        public string LabelEnglish { get; set; } = string.Empty;
+        public decimal Actual { get; set; }
+        public decimal Target { get; set; }
+        public decimal AchievementPct { get; set; }
+        public string FormattedActual { get; set; } = string.Empty;
+        public string FormattedTarget { get; set; } = string.Empty;
+    }
+
     public class TopKpiCardItemDto
     {
         public string Id { get; set; } = string.Empty;
@@ -152,6 +164,7 @@ namespace RevenueOperationsDashboard.Models
         public string FormattedTarget { get; set; } = string.Empty;
         public bool IsOverridden { get; set; } = false;
         public bool UseHumanFormat { get; set; } = true;
+        public List<KpiCategoryBreakdownDto>? Categories { get; set; }
     }
 
     public class TopCardsResponseDto
@@ -169,6 +182,10 @@ namespace RevenueOperationsDashboard.Models
         public bool IsEnabled { get; set; } = false;
         public decimal? Actual { get; set; }
         public decimal? Target { get; set; }
+        public decimal? CatAActual { get; set; }
+        public decimal? CatATarget { get; set; }
+        public decimal? CatBActual { get; set; }
+        public decimal? CatBTarget { get; set; }
         public bool UseHumanFormat { get; set; } = true;
         public bool ApplyOnlyAllBranches { get; set; } = true;
         public string? Notes { get; set; }

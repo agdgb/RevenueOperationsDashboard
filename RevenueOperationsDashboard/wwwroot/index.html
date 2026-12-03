@@ -1101,7 +1101,7 @@
 
 
   <!-- PERSISTENT TOP KPI CARDS (VISIBLE ON EVERY SLIDE) -->
-  <header id="topKpiHeader" class="mb-4 flex-shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 z-30">
+  <header id="topKpiHeader" class="mb-4 flex-shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1fr_1.5fr_0.875fr_0.875fr_0.875fr_0.875fr] gap-3 z-30">
     <!-- 6 Pre-rendered Shimmer Skeleton Cards -->
     <div
       class="skeleton-card border rounded-2xl p-2 xl:p-3 2xl:p-4 flex flex-col justify-between shadow-2xl relative min-h-[120px] backdrop-blur-md">
@@ -2429,6 +2429,36 @@
       headerContainer.innerHTML = Array(6).fill(skeletonCard).join('');
     }
 
+    function renderCardCategoriesHtml(card, theme) {
+      if (!card.categories || card.categories.length === 0) return '';
+      const isAm = state.currentLang === 'am';
+      return `
+        <div id="card_categories_${card.id}" class="grid grid-cols-2 gap-3 mt-2">
+          ${card.categories.map(cat => {
+            let catColor = theme.success;
+            if (cat.achievementPct < 90) catColor = theme.warning;
+            if (cat.achievementPct < 70) catColor = theme.danger;
+            const label = isAm ? cat.labelAmharic : cat.labelEnglish;
+            const pctWidth = Math.min(Math.max(cat.achievementPct || 0, 0), 100);
+            return `
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center justify-between gap-1 text-[10px] 2xl:text-[11px] leading-none">
+                  <div class="flex items-center gap-1 min-w-0">
+                    <span class="font-bold text-cyan-400 flex-shrink-0">${label}</span>
+                    <span class="font-semibold text-slate-200 truncate">${cat.formattedActual}<span class="text-slate-400 font-normal">/${cat.formattedTarget}</span></span>
+                  </div>
+                  <span class="font-bold flex-shrink-0" style="color: ${catColor}">${cat.achievementPct}%</span>
+                </div>
+                <div class="h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-500" style="width: ${pctWidth}%; background-color: ${catColor}"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     function renderTopKpiCards(cards) {
       const headerContainer = document.getElementById('topKpiHeader');
       if (!headerContainer || !cards) return;
@@ -2479,6 +2509,7 @@
               </div>
               <div id="gauge_${card.id}" class="w-10 h-10 xl:w-12 xl:h-12 2xl:w-14 2xl:h-14 flex-shrink-0"></div>
             </div>
+            ${renderCardCategoriesHtml(card, theme)}
           </div>
         `;
       }).join('');
@@ -2554,7 +2585,9 @@
 
         if (titleEl) {
           const titleText = state.currentLang === 'am' ? card.titleAmharic : card.titleEnglish;
-          titleEl.innerText = titleText;
+          const titleSpan = titleEl.querySelector('span');
+          if (titleSpan) titleSpan.innerText = titleText;
+          else titleEl.innerText = titleText;
           titleEl.title = titleText;
         }
 
@@ -2588,6 +2621,11 @@
           targetEl.innerText = card.formattedTarget || (isCurrency
             ? `${formatHumanValue(card.actual, true, state.currentLang)} (${formatHumanValue(card.target, true, state.currentLang)})`
             : formatHumanValue(card.target, false, state.currentLang));
+        }
+
+        const catContainer = document.getElementById(`card_categories_${card.id}`);
+        if (catContainer && card.categories && card.categories.length > 0) {
+          catContainer.outerHTML = renderCardCategoriesHtml(card, theme);
         }
 
         const myChart = chartInstances[`gauge_${card.id}`];
@@ -4323,7 +4361,7 @@
       kpi3: { nameAm: "ማደሻ ክሊራንስ የወሰዱ", nameEn: "Renewal Clearances", icon: "fa-certificate", isCurrency: false },
       kpi4: { nameAm: "ቫት ያሳወቁ", nameEn: "VAT Declarations", icon: "fa-receipt", isCurrency: false },
       kpi5: { nameAm: "የደመወዝ ገቢ ግብር", nameEn: "Payroll Income Tax", icon: "fa-users-gear", isCurrency: false },
-      kpi7: { nameAm: "ታክስ ኦዲት ያሳወቁ", nameEn: "Tax Audit Performance", icon: "fa-magnifying-glass-chart", isCurrency: false }
+      kpi7: { nameAm: "ኦዲት ሽፋን", nameEn: "Audit Coverage", icon: "fa-magnifying-glass-chart", isCurrency: false }
     };
 
     function switchAdjustmentTab(tabKey) {
@@ -4525,6 +4563,70 @@
               </div>
             </div>
 
+            ${cardId === 'kpi2' ? (() => {
+              const catAAct = existingOverride.catAActual !== null && existingOverride.catAActual !== undefined ? existingOverride.catAActual : '';
+              const catATgt = existingOverride.catATarget !== null && existingOverride.catATarget !== undefined ? existingOverride.catATarget : '';
+              const catBAct = existingOverride.catBActual !== null && existingOverride.catBActual !== undefined ? existingOverride.catBActual : '';
+              const catBTgt = existingOverride.catBTarget !== null && existingOverride.catBTarget !== undefined ? existingOverride.catBTarget : '';
+              const liveCatA = live && live.categories ? live.categories.find(c => c.key === 'A') : null;
+              const liveCatB = live && live.categories ? live.categories.find(c => c.key === 'B') : null;
+              return `
+                <div class="space-y-2.5 pt-1 ${isEnabled ? '' : 'opacity-40 pointer-events-none'}" id="override_inputs_${cardId}">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900/50 border border-slate-800/80 rounded-xl p-2.5">
+                    <div>
+                      <label class="block text-[11px] font-medium text-cyan-300 mb-1">
+                        ${isAm ? 'ደረጃ ሀ — ክንውን (Actual)' : 'Cat A — Actual'}
+                      </label>
+                      <input type="number" step="any" id="inp_catA_actual_${cardId}" value="${catAAct}" placeholder="${liveCatA ? (liveCatA.actual || 0) : ''}"
+                        oninput="onOverrideValueChange('${cardId}')"
+                        class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-medium text-cyan-300 mb-1">
+                        ${isAm ? 'ደረጃ ሀ — ዕቅድ (Target)' : 'Cat A — Target'}
+                      </label>
+                      <input type="number" step="any" id="inp_catA_target_${cardId}" value="${catATgt}" placeholder="${liveCatA ? (liveCatA.target || 0) : ''}"
+                        oninput="onOverrideValueChange('${cardId}')"
+                        class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900/50 border border-slate-800/80 rounded-xl p-2.5">
+                    <div>
+                      <label class="block text-[11px] font-medium text-indigo-300 mb-1">
+                        ${isAm ? 'ደረጃ ለ — ክንውን (Actual)' : 'Cat B — Actual'}
+                      </label>
+                      <input type="number" step="any" id="inp_catB_actual_${cardId}" value="${catBAct}" placeholder="${liveCatB ? (liveCatB.actual || 0) : ''}"
+                        oninput="onOverrideValueChange('${cardId}')"
+                        class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-medium text-indigo-300 mb-1">
+                        ${isAm ? 'ደረጃ ለ — ዕቅድ (Target)' : 'Cat B — Target'}
+                      </label>
+                      <input type="number" step="any" id="inp_catB_target_${cardId}" value="${catBTgt}" placeholder="${liveCatB ? (liveCatB.target || 0) : ''}"
+                        oninput="onOverrideValueChange('${cardId}')"
+                        class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                    <div>
+                      <label class="block text-[10px] font-medium text-slate-400 mb-1">
+                        ${isAm ? 'ጠቅላላ ክንውን (ሀ + ለ)' : 'Total Actual (Cat A + B)'}
+                      </label>
+                      <input type="number" step="any" id="inp_actual_${cardId}" value="${actualVal}" placeholder="${live ? (live.actual || 0) : ''}" readonly
+                        class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-bold focus:outline-none cursor-default" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-medium text-slate-400 mb-1">
+                        ${isAm ? 'ጠቅላላ ዕቅድ (ሀ + ለ)' : 'Total Target (Cat A + B)'}
+                      </label>
+                      <input type="number" step="any" id="inp_target_${cardId}" value="${targetVal}" placeholder="${live ? (live.target || 0) : ''}" readonly
+                        class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-bold focus:outline-none cursor-default" />
+                    </div>
+                  </div>
+                </div>
+              `;
+            })() : `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 ${isEnabled ? '' : 'opacity-40 pointer-events-none'}" id="override_inputs_${cardId}">
               <div>
                 <label class="block text-[11px] font-medium text-slate-300 mb-1">
@@ -4543,6 +4645,7 @@
                   class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 transition" />
               </div>
             </div>
+            `}
           </div>
         `;
       }).join('');
@@ -4702,6 +4805,21 @@
       const tgtInp = document.getElementById(`inp_target_${cardId}`);
       let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
       if (!o) return;
+      if (cardId === 'kpi2') {
+        const catAActInp = document.getElementById('inp_catA_actual_kpi2');
+        const catATgtInp = document.getElementById('inp_catA_target_kpi2');
+        const catBActInp = document.getElementById('inp_catB_actual_kpi2');
+        const catBTgtInp = document.getElementById('inp_catB_target_kpi2');
+        o.catAActual = catAActInp && catAActInp.value.trim() !== '' ? parseFloat(catAActInp.value) : null;
+        o.catATarget = catATgtInp && catATgtInp.value.trim() !== '' ? parseFloat(catATgtInp.value) : null;
+        o.catBActual = catBActInp && catBActInp.value.trim() !== '' ? parseFloat(catBActInp.value) : null;
+        o.catBTarget = catBTgtInp && catBTgtInp.value.trim() !== '' ? parseFloat(catBTgtInp.value) : null;
+        o.actual = (o.catAActual !== null || o.catBActual !== null) ? ((o.catAActual || 0) + (o.catBActual || 0)) : null;
+        o.target = (o.catATarget !== null || o.catBTarget !== null) ? ((o.catATarget || 0) + (o.catBTarget || 0)) : null;
+        if (actInp) actInp.value = o.actual !== null ? o.actual : '';
+        if (tgtInp) tgtInp.value = o.target !== null ? o.target : '';
+        return;
+      }
       o.actual = actInp && actInp.value.trim() !== '' ? parseFloat(actInp.value) : null;
       o.target = tgtInp && tgtInp.value.trim() !== '' ? parseFloat(tgtInp.value) : null;
     }
@@ -4713,6 +4831,10 @@
           o.isEnabled = false;
           o.actual = null;
           o.target = null;
+          o.catAActual = null;
+          o.catATarget = null;
+          o.catBActual = null;
+          o.catBTarget = null;
         });
         currentOverridesState.topCardsMode = 'Hybrid';
       } else if (activeAdjustmentTab === 'taxTypes') {
@@ -4743,11 +4865,24 @@
         const tgtInp = document.getElementById(`inp_target_${cardId}`);
         let o = (currentOverridesState.topCards || currentOverridesState.overrides || []).find(x => x.cardId === cardId);
         if (o) {
-          if (actInp && actInp.value.trim() !== '') o.actual = parseFloat(actInp.value);
-          else if (actInp && actInp.value.trim() === '') o.actual = null;
+          if (cardId === 'kpi2') {
+            const catAActInp = document.getElementById('inp_catA_actual_kpi2');
+            const catATgtInp = document.getElementById('inp_catA_target_kpi2');
+            const catBActInp = document.getElementById('inp_catB_actual_kpi2');
+            const catBTgtInp = document.getElementById('inp_catB_target_kpi2');
+            o.catAActual = catAActInp && catAActInp.value.trim() !== '' ? parseFloat(catAActInp.value) : null;
+            o.catATarget = catATgtInp && catATgtInp.value.trim() !== '' ? parseFloat(catATgtInp.value) : null;
+            o.catBActual = catBActInp && catBActInp.value.trim() !== '' ? parseFloat(catBActInp.value) : null;
+            o.catBTarget = catBTgtInp && catBTgtInp.value.trim() !== '' ? parseFloat(catBTgtInp.value) : null;
+            o.actual = (o.catAActual !== null || o.catBActual !== null) ? ((o.catAActual || 0) + (o.catBActual || 0)) : null;
+            o.target = (o.catATarget !== null || o.catBTarget !== null) ? ((o.catATarget || 0) + (o.catBTarget || 0)) : null;
+          } else {
+            if (actInp && actInp.value.trim() !== '') o.actual = parseFloat(actInp.value);
+            else if (actInp && actInp.value.trim() === '') o.actual = null;
 
-          if (tgtInp && tgtInp.value.trim() !== '') o.target = parseFloat(tgtInp.value);
-          else if (tgtInp && tgtInp.value.trim() === '') o.target = null;
+            if (tgtInp && tgtInp.value.trim() !== '') o.target = parseFloat(tgtInp.value);
+            else if (tgtInp && tgtInp.value.trim() === '') o.target = null;
+          }
         }
       });
 

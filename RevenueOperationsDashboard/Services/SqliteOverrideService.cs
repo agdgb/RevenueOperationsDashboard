@@ -159,14 +159,25 @@ namespace RevenueOperationsDashboard.Services
 
                             await conn.ExecuteAsync(initSql);
 
-                            // Safe migration: check if UseHumanFormat column exists
-                            try
+                            // Safe migrations for additional columns
+                            var migrationSqls = new[]
                             {
-                                await conn.ExecuteAsync("ALTER TABLE TopCardOverrides ADD COLUMN UseHumanFormat INTEGER NOT NULL DEFAULT 1;");
-                            }
-                            catch
+                                "ALTER TABLE TopCardOverrides ADD COLUMN UseHumanFormat INTEGER NOT NULL DEFAULT 1;",
+                                "ALTER TABLE TopCardOverrides ADD COLUMN CatAActual REAL NULL;",
+                                "ALTER TABLE TopCardOverrides ADD COLUMN CatATarget REAL NULL;",
+                                "ALTER TABLE TopCardOverrides ADD COLUMN CatBActual REAL NULL;",
+                                "ALTER TABLE TopCardOverrides ADD COLUMN CatBTarget REAL NULL;"
+                            };
+                            foreach (var mSql in migrationSqls)
                             {
-                                // Column already exists
+                                try
+                                {
+                                    await conn.ExecuteAsync(mSql);
+                                }
+                                catch
+                                {
+                                    // Column already exists
+                                }
                             }
                         }
 
@@ -279,6 +290,10 @@ namespace RevenueOperationsDashboard.Services
                         IsEnabled,
                         CAST(Actual AS TEXT) AS ActualRaw,
                         CAST(Target AS TEXT) AS TargetRaw,
+                        CAST(CatAActual AS TEXT) AS CatAActualRaw,
+                        CAST(CatATarget AS TEXT) AS CatATargetRaw,
+                        CAST(CatBActual AS TEXT) AS CatBActualRaw,
+                        CAST(CatBTarget AS TEXT) AS CatBTargetRaw,
                         UseHumanFormat,
                         ApplyOnlyAllBranches,
                         Notes,
@@ -297,6 +312,10 @@ namespace RevenueOperationsDashboard.Services
 
                     decimal? act = decimal.TryParse(r.ActualRaw, out var a) ? a : null;
                     decimal? tgt = decimal.TryParse(r.TargetRaw, out var t) ? t : null;
+                    decimal? catAAct = decimal.TryParse(r.CatAActualRaw, out var aa) ? aa : null;
+                    decimal? catATgt = decimal.TryParse(r.CatATargetRaw, out var at) ? at : null;
+                    decimal? catBAct = decimal.TryParse(r.CatBActualRaw, out var ba) ? ba : null;
+                    decimal? catBTgt = decimal.TryParse(r.CatBTargetRaw, out var bt) ? bt : null;
                     map[r.CardId] = new TopCardOverrideDto
                     {
                         CardId = r.CardId,
@@ -304,6 +323,10 @@ namespace RevenueOperationsDashboard.Services
                         IsEnabled = r.IsEnabled == 1,
                         Actual = act,
                         Target = tgt,
+                        CatAActual = catAAct,
+                        CatATarget = catATgt,
+                        CatBActual = catBAct,
+                        CatBTarget = catBTgt,
                         UseHumanFormat = r.UseHumanFormat == 1,
                         ApplyOnlyAllBranches = r.ApplyOnlyAllBranches == 1,
                         Notes = r.Notes,
@@ -386,14 +409,18 @@ namespace RevenueOperationsDashboard.Services
             {
                 const string upsertSql = @"
                     INSERT INTO TopCardOverrides (
-                        CardId, FiscalYearId, IsEnabled, Actual, Target, UseHumanFormat, ApplyOnlyAllBranches, Notes, UpdatedAt, UpdatedBy
+                        CardId, FiscalYearId, IsEnabled, Actual, Target, CatAActual, CatATarget, CatBActual, CatBTarget, UseHumanFormat, ApplyOnlyAllBranches, Notes, UpdatedAt, UpdatedBy
                     ) VALUES (
-                        @CardId, @FiscalYearId, @IsEnabled, @Actual, @Target, @UseHumanFormat, @ApplyOnlyAllBranches, @Notes, datetime('now'), @UpdatedBy
+                        @CardId, @FiscalYearId, @IsEnabled, @Actual, @Target, @CatAActual, @CatATarget, @CatBActual, @CatBTarget, @UseHumanFormat, @ApplyOnlyAllBranches, @Notes, datetime('now'), @UpdatedBy
                     )
                     ON CONFLICT(CardId, FiscalYearId) DO UPDATE SET
                         IsEnabled = excluded.IsEnabled,
                         Actual = excluded.Actual,
                         Target = excluded.Target,
+                        CatAActual = excluded.CatAActual,
+                        CatATarget = excluded.CatATarget,
+                        CatBActual = excluded.CatBActual,
+                        CatBTarget = excluded.CatBTarget,
                         UseHumanFormat = excluded.UseHumanFormat,
                         ApplyOnlyAllBranches = excluded.ApplyOnlyAllBranches,
                         Notes = excluded.Notes,
@@ -403,13 +430,27 @@ namespace RevenueOperationsDashboard.Services
 
                 foreach (var item in overrides)
                 {
+                    decimal? effectiveActual = item.Actual;
+                    decimal? effectiveTarget = item.Target;
+                    if (string.Equals(item.CardId, "kpi2", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (item.CatAActual.HasValue || item.CatBActual.HasValue)
+                            effectiveActual = (item.CatAActual ?? 0m) + (item.CatBActual ?? 0m);
+                        if (item.CatATarget.HasValue || item.CatBTarget.HasValue)
+                            effectiveTarget = (item.CatATarget ?? 0m) + (item.CatBTarget ?? 0m);
+                    }
+
                     await conn.ExecuteAsync(upsertSql, new
                     {
                         CardId = item.CardId,
                         FiscalYearId = fiscalYearId,
                         IsEnabled = item.IsEnabled ? 1 : 0,
-                        Actual = item.Actual.HasValue ? (double?)item.Actual.Value : null,
-                        Target = item.Target.HasValue ? (double?)item.Target.Value : null,
+                        Actual = effectiveActual.HasValue ? (double?)effectiveActual.Value : null,
+                        Target = effectiveTarget.HasValue ? (double?)effectiveTarget.Value : null,
+                        CatAActual = item.CatAActual.HasValue ? (double?)item.CatAActual.Value : null,
+                        CatATarget = item.CatATarget.HasValue ? (double?)item.CatATarget.Value : null,
+                        CatBActual = item.CatBActual.HasValue ? (double?)item.CatBActual.Value : null,
+                        CatBTarget = item.CatBTarget.HasValue ? (double?)item.CatBTarget.Value : null,
                         UseHumanFormat = item.UseHumanFormat ? 1 : 0,
                         ApplyOnlyAllBranches = item.ApplyOnlyAllBranches ? 1 : 0,
                         Notes = item.Notes,
@@ -657,6 +698,10 @@ namespace RevenueOperationsDashboard.Services
             public long IsEnabled { get; set; }
             public string? ActualRaw { get; set; }
             public string? TargetRaw { get; set; }
+            public string? CatAActualRaw { get; set; }
+            public string? CatATargetRaw { get; set; }
+            public string? CatBActualRaw { get; set; }
+            public string? CatBTargetRaw { get; set; }
             public long UseHumanFormat { get; set; }
             public long ApplyOnlyAllBranches { get; set; }
             public string? Notes { get; set; }

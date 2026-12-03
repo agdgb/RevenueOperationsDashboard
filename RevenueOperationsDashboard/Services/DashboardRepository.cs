@@ -1090,7 +1090,7 @@ namespace RevenueOperationsDashboard.Services
                 return await conn.QueryFirstOrDefaultAsync<dynamic>(new CommandDefinition(sqlCard1, new { FiscalYearId = fy, ParentId = parentId, PlanItemId = planItemId, CurMonthOrder = curMonthOrder, CurDay = curDay }, commandTimeout: 120));
             });
 
-            // Card 2: Annual Filing (Business Profit Tax: 61.49k / 213.49k = 28.8% for FY 2019; 361.34k / 325.23k = 111.1% for FY 2018)
+            // Card 2: Annual Filing (Business Profit Tax; Cat C merged into Cat B)
             var task2 = Task.Run(async () =>
             {
                 using var conn = await GetConnectionAsync();
@@ -1098,12 +1098,24 @@ namespace RevenueOperationsDashboard.Services
                 {
                     const string sqlCard2 = @"
                         SELECT 
-                            SUM(ActualProfit) AS Actual, 
-                            SUM(TargetProfit) AS Target,
-                            COUNT(DISTINCT CASE WHEN ActualProfit > 0 THEN MonthId END) AS ActiveMonths,
-                            COUNT(DISTINCT CASE WHEN TargetProfit > 0 THEN MonthId END) AS PlannedMonths
-                        FROM [ops].[vw_annual_filers] 
-                        WHERE (@FiscalYearId IS NULL OR FiscalYearId = @FiscalYearId) AND (@ParentId IS NULL OR ParentId = @ParentId);";
+                            SUM(ISNULL(pv.Actual, 0)) AS Actual, 
+                            SUM(ISNULL(pv.Target, 0)) AS Target,
+                            SUM(CASE WHEN pi.Name LIKE '%CATA%' THEN ISNULL(pv.Actual, 0) ELSE 0 END) AS CatAActual,
+                            SUM(CASE WHEN pi.Name LIKE '%CATA%' THEN ISNULL(pv.Target, 0) ELSE 0 END) AS CatATarget,
+                            SUM(CASE WHEN pi.Name NOT LIKE '%CATA%' THEN ISNULL(pv.Actual, 0) ELSE 0 END) AS CatBActual,
+                            SUM(CASE WHEN pi.Name NOT LIKE '%CATA%' THEN ISNULL(pv.Target, 0) ELSE 0 END) AS CatBTarget,
+                            COUNT(DISTINCT CASE WHEN ISNULL(pv.Actual, 0) > 0 THEN p.MonthId END) AS ActiveMonths,
+                            COUNT(DISTINCT CASE WHEN ISNULL(pv.Target, 0) > 0 THEN p.MonthId END) AS PlannedMonths
+                        FROM dbo.Plans p
+                        INNER JOIN dbo.PlanItems pi ON p.PlanItemId = pi.Id
+                        INNER JOIN dbo.PlanValues pv ON p.Id = pv.PlanBaseId
+                        WHERE p.IsDeleted = 0
+                          AND p.PlanType = 'Monthly'
+                          AND pi.CategoryId = '0CFA5AA5-DB65-4534-83EE-06D471DF7DAC'
+                          AND pv.MeasurementUnitId = '7018221B-D2B4-4C98-A1A3-B8C04BF44C40'
+                          AND pi.Name LIKE '%profit%'
+                          AND (@FiscalYearId IS NULL OR p.FiscalYearId = @FiscalYearId)
+                          AND (@ParentId IS NULL OR p.ParentId = @ParentId);";
                     return await conn.QueryFirstOrDefaultAsync<dynamic>(new CommandDefinition(sqlCard2, new { FiscalYearId = fy, ParentId = parentId }, commandTimeout: 120));
                 }
                 else
@@ -1112,6 +1124,10 @@ namespace RevenueOperationsDashboard.Services
                         SELECT 
                             SUM(Declared_Total/2) AS Actual, 
                             SUM(Expected_Total/2) AS Target,
+                            SUM(CASE WHEN CategoryLevel = N'ሀ' THEN Declared_Total/2 ELSE 0 END) AS CatAActual,
+                            SUM(CASE WHEN CategoryLevel = N'ሀ' THEN Expected_Total/2 ELSE 0 END) AS CatATarget,
+                            SUM(CASE WHEN CategoryLevel <> N'ሀ' THEN Declared_Total/2 ELSE 0 END) AS CatBActual,
+                            SUM(CASE WHEN CategoryLevel <> N'ሀ' THEN Expected_Total/2 ELSE 0 END) AS CatBTarget,
                             COUNT(DISTINCT CASE WHEN Declared_Total > 0 THEN MonthId END) AS ActiveMonths,
                             COUNT(DISTINCT CASE WHEN Expected_Total > 0 THEN MonthId END) AS PlannedMonths
                         FROM [dbo].[vw_AnnualFiler_Short] 
@@ -1236,6 +1252,10 @@ namespace RevenueOperationsDashboard.Services
             // Card 2: Annual Filing (Always YTD Annual Progress)
             decimal c2Act = (decimal)(card2Row?.Actual ?? 0m);
             decimal c2Tgt = (decimal)(card2Row?.Target ?? 0m);
+            decimal c2CatAAct = (decimal)(card2Row?.CatAActual ?? 0m);
+            decimal c2CatATgt = (decimal)(card2Row?.CatATarget ?? 0m);
+            decimal c2CatBAct = (decimal)(card2Row?.CatBActual ?? 0m);
+            decimal c2CatBTgt = (decimal)(card2Row?.CatBTarget ?? 0m);
             decimal c2Pct = c2Tgt > 0 ? Math.Round((c2Act / c2Tgt) * 100m, 1) : 0m;
 
             // Card 3: Renewal & Clearance
@@ -1314,6 +1334,22 @@ namespace RevenueOperationsDashboard.Services
 
             bool c1Overridden = ApplyCardOverride("kpi1", ref c1Act, ref c1Tgt, ref c1Pct);
             bool c2Overridden = ApplyCardOverride("kpi2", ref c2Act, ref c2Tgt, ref c2Pct);
+            if (c2Overridden && overridesMap.TryGetValue("kpi2", out var c2Ovr))
+            {
+                if (c2Ovr.CatAActual.HasValue || c2Ovr.CatBActual.HasValue)
+                {
+                    c2CatAAct = c2Ovr.CatAActual ?? 0m;
+                    c2CatBAct = c2Ovr.CatBActual ?? 0m;
+                    c2Act = c2CatAAct + c2CatBAct;
+                }
+                if (c2Ovr.CatATarget.HasValue || c2Ovr.CatBTarget.HasValue)
+                {
+                    c2CatATgt = c2Ovr.CatATarget ?? 0m;
+                    c2CatBTgt = c2Ovr.CatBTarget ?? 0m;
+                    c2Tgt = c2CatATgt + c2CatBTgt;
+                }
+                c2Pct = c2Tgt > 0 ? Math.Round((c2Act / c2Tgt) * 100m, 1) : 0m;
+            }
             bool c3Overridden = ApplyCardOverride("kpi3", ref c3Act, ref c3Tgt, ref c3Pct);
             bool c4Overridden = ApplyCardOverride("kpi4", ref c4Act, ref c4Tgt, ref c4Pct);
             bool c5Overridden = ApplyCardOverride("kpi5", ref c5Act, ref c5Tgt, ref c5Pct);
@@ -1429,7 +1465,32 @@ namespace RevenueOperationsDashboard.Services
                         FormattedActual = FormatCardAmount("kpi2", c2Act, false),
                         FormattedTarget = $"{FormatCardAmount("kpi2", c2Tgt, false)}",
                         IsOverridden = c2Overridden,
-                        UseHumanFormat = CardUsesHuman("kpi2")
+                        UseHumanFormat = CardUsesHuman("kpi2"),
+                        Categories = new List<KpiCategoryBreakdownDto>
+                        {
+                            new KpiCategoryBreakdownDto
+                            {
+                                Key = "A",
+                                LabelAmharic = "ሀ",
+                                LabelEnglish = "Cat A",
+                                Actual = c2CatAAct,
+                                Target = c2CatATgt,
+                                AchievementPct = c2CatATgt > 0 ? Math.Round((c2CatAAct / c2CatATgt) * 100m, 1) : 0m,
+                                FormattedActual = FormatCardAmount("kpi2", c2CatAAct, false),
+                                FormattedTarget = FormatCardAmount("kpi2", c2CatATgt, false)
+                            },
+                            new KpiCategoryBreakdownDto
+                            {
+                                Key = "B",
+                                LabelAmharic = "ለ",
+                                LabelEnglish = "Cat B",
+                                Actual = c2CatBAct,
+                                Target = c2CatBTgt,
+                                AchievementPct = c2CatBTgt > 0 ? Math.Round((c2CatBAct / c2CatBTgt) * 100m, 1) : 0m,
+                                FormattedActual = FormatCardAmount("kpi2", c2CatBAct, false),
+                                FormattedTarget = FormatCardAmount("kpi2", c2CatBTgt, false)
+                            }
+                        }
                     },
                     new TopKpiCardItemDto
                     {
@@ -1485,8 +1546,8 @@ namespace RevenueOperationsDashboard.Services
                     new TopKpiCardItemDto
                     {
                         Id = "kpi7",
-                        TitleAmharic = "ታክስ ኦዲት ያሳወቁ",
-                        TitleEnglish = "Tax Audit Performance",
+                        TitleAmharic = "ኦዲት ሽፋን",
+                        TitleEnglish = "Audit Coverage",
                         SubtitleAmharic = cardSubtitleAm("kpi7", c7Overridden),
                         SubtitleEnglish = cardSubtitleEn("kpi7", c7Overridden),
                         CalculationMode = c7Overridden ? "AnnualTarget" : activeMode,
